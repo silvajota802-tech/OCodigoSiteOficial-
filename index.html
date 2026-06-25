@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Código do Protagonista — O Sistema de Execução</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Crimson+Pro:ital,wght@0,600;0,700;1,300;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* CSS Variables - Cinematic & High-Tech Visuals */
+        :root {
+            --black: #080808;
+            --deep: #0d0d0d;
+            --card: #111111;
+            --border: #1e1e1e;
+            --gold: #C9A84C;
+            --gold-dim: #8A6E2F;
+            --white: #F0EDE8;
+            --muted: #6B6560;
+            --glow: rgba(201, 168, 76, 0.15);
+            --transition-smooth: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* Modern Global Reset */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            background-color: var(--black);
+        }
+
+        body {
+            background-color: var(--black);
+            color: var(--white);
+            font-family: 'Inter', sans-serif;
+            font-weight: 300;
+            line-height: 1.6;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Cinematic Grain (SVG Turbulence overlay) */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 9999;
+            pointer-events: none;
+            opacity: 0.035;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Ambient Backlight Blur Circles */
+        .ambient-backlight {
+            position: absolute;
+            width: 550px;
+            height: 550px;
+            background: radial-gradient(circle, var(--glow) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(100px);
+            opacity: 0.6;
+        }
+
+        /* Reading Progress Line */
+        #scroll-progress {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 3px;
+            background: linear-gradient(to right, var(--gold-dim), var(--gold));
+            z-index: 10002;
+            width: 0%;
+            transition: width 0.1s ease;
+        }
+
+        /* Typography & Utility Classing */
+        h1, h2, h3, .bebas-font {
+            font-family: 'Bebas Neue', sans-serif;
+            letter-spacing: 2px;
+            font-weight: 400;
+        }
+
+        .crimson-italic {
+            font-family: 'Crimson Pro', serif;
+            font-style: italic;
+            font-weight: 300;
+        }
+
+        .gold-text {
+            color: var(--gold);
+            text-shadow: 0 0 10px rgba(201, 168, 76, 0.25);
+        }
+
+        .text-muted {
+            color: var(--muted);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .container-md {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Navbar - Streaming Layout Style */
+        .navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 10000;
+            background-color: transparent;
+            border-bottom: 1px solid transparent;
+            transition: var(--transition-smooth);
+            padding: 24px 0;
+        }
+
+        .navbar.scrolled {
+            background-color: rgba(13, 13, 13, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 0;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.9);
+        }
+
+        .nav-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.6rem;
+            color: var(--white);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 2px;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--gold);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--gold);
+            animation: pulse-effect 1.8s infinite;
+        }
+
+        @keyframes pulse-effect {
+            0% {
+                transform: scale(0.9);
+                box-shadow: 0 0 0 0 rgba(201, 168, 76, 0.7);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 10px rgba(201, 168, 76, 0);
+            }
+            100% {
+                transform: scale(0.9);
+                box-shadow: 0 0 0 0 rgba(201, 168, 76, 0);
+            }
+        }
+
+        /* Interactive Glow Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px 32px;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-decoration: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            border: 1px solid transparent;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        .btn-gold {
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dim) 100%);
+            color: var(--black);
+            box-shadow: 0 4px 20px rgba(201, 168, 76, 0.15);
+            font-weight: 700;
+        }
+
+        .btn-gold:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 40px var(--glow), 0 0 15px var(--gold);
+            background: linear-gradient(135deg, #dfbc5e 0%, var(--gold) 100%);
+        }
+
+        .btn-sm {
+            padding: 10px 20px;
+            font-size: 0.8rem;
+        }
+
+        .btn-lg {
+            padding: 20px 40px;
+            font-size: 1.1rem;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        /* Hero (100vh) Section */
+        .hero {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            padding-top: 140px;
+            padding-bottom: 80px;
+            overflow: hidden;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(circle at center, transparent 0%, var(--black) 95%), 
+                              linear-gradient(to bottom, rgba(8, 8, 8, 0.5) 0%, var(--black) 100%),
+                              url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800&q=80');
+            background-size: cover;
+            background-position: center;
+            filter: grayscale(40%) brightness(0.6) contrast(1.1);
+            z-index: -1;
+        }
+
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 50px;
+            align-items: center;
+        }
+
+        @media (max-width: 991px) {
+            .hero-grid {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+            .hero-book-wrapper {
+                justify-content: center;
+                margin-top: 40px;
+            }
+        }
+
+        .hero-content {
+            opacity: 0;
+            transform: translateY(30px);
+            animation: fade-up-animation 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation-delay: 0.2s;
+        }
+
+        .hero-title {
+            font-size: clamp(3.2rem, 7.5vw, 6.5rem);
+            line-height: 0.85;
+            margin-bottom: 24px;
+            text-transform: uppercase;
+        }
+
+        .hero-subtitle {
+            font-size: clamp(1.1rem, 2vw, 1.4rem);
+            color: var(--white);
+            margin-bottom: 30px;
+            opacity: 0.9;
+            line-height: 1.6;
+        }
+
+        .hero-pricing {
+            margin-bottom: 30px;
+        }
+
+        .price-original {
+            text-decoration: line-through;
+            color: var(--muted);
+            font-size: 1.2rem;
+            margin-right: 12px;
+        }
+
+        .price-promo {
+            font-size: clamp(2.5rem, 5vw, 4.5rem);
+            font-family: 'Bebas Neue', sans-serif;
+            color: var(--gold);
+            line-height: 1;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .hero-seals {
+            display: flex;
+            gap: 24px;
+            margin-top: 24px;
+            justify-content: flex-start;
+            font-size: 0.85rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        @media (max-width: 991px) {
+            .hero-seals {
+                justify-content: center;
+            }
+        }
+
+        /* 3D Interactive Card/Book Engine */
+        .card-tilt {
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out, box-shadow 0.3s ease;
+            will-change: transform;
+        }
+
+        .hero-book-wrapper {
+            display: flex;
+            justify-content: flex-end;
+            perspective: 1500px;
+            opacity: 0;
+            transform: translateY(30px);
+            animation: fade-up-animation 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation-delay: 0.4s;
+        }
+
+        .book-3d {
+            position: relative;
+            width: 270px;
+            height: 390px;
+            transform-style: preserve-3d;
+            transform: rotateY(-26deg) rotateX(12deg) rotateZ(-3deg);
+            transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 25px 25px 50px rgba(0, 0, 0, 0.8);
+        }
+
+        .book-3d:hover {
+            transform: rotateY(-12deg) rotateX(6deg) rotateZ(0deg);
+        }
+
+        .book-cover-3d {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #111111 0%, var(--black) 100%);
+            border: 2px solid var(--gold);
+            border-radius: 4px 12px 12px 4px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 36px 28px;
+            transform: translateZ(15px);
+            z-index: 2;
+        }
+
+        .book-cover-3d::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 15px;
+            width: 2px;
+            height: 100%;
+            background: linear-gradient(to bottom, transparent, rgba(201, 168, 76, 0.25), transparent);
+        }
+
+        .book-cover-brand {
+            font-size: 0.75rem;
+            letter-spacing: 3px;
+            color: var(--gold);
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .book-cover-title {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2.4rem;
+            line-height: 0.95;
+            color: var(--white);
+        }
+
+        .book-cover-title span {
+            color: var(--gold);
+        }
+
+        .book-cover-author {
+            font-size: 0.8rem;
+            color: var(--muted);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 16px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .book-spine-3d {
+            position: absolute;
+            width: 28px;
+            height: 100%;
+            background: linear-gradient(to right, #0d0d0d, var(--gold-dim));
+            left: -14px;
+            top: 0;
+            transform: rotateY(-90deg);
+            transform-origin: right;
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .book-pages-3d {
+            position: absolute;
+            width: 100%;
+            height: calc(100% - 10px);
+            background: #EBE6DC;
+            right: -10px;
+            top: 5px;
+            transform: translateZ(8px);
+            box-shadow: 4px 4px 15px rgba(0,0,0,0.5);
+            border-radius: 0 5px 5px 0;
+        }
+
+        /* Section Layout Rules */
+        section {
+            padding: 120px 0;
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .badge-pill {
+            display: inline-block;
+            padding: 8px 20px;
+            background-color: rgba(201, 168, 76, 0.05);
+            border: 1px solid var(--gold-dim);
+            color: var(--gold);
+            font-size: 0.75rem;
+            font-weight: 700;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 30px;
+            box-shadow: 0 0 15px rgba(201, 168, 76, 0.1);
+        }
+
+        .section-title {
+            font-size: clamp(2.2rem, 5vw, 3.8rem);
+            line-height: 1;
+            margin-bottom: 24px;
+            text-transform: uppercase;
+        }
+
+        .section-desc {
+            color: var(--muted);
+            font-size: 1.15rem;
+            max-width: 750px;
+            margin: 0 auto 50px auto;
+            line-height: 1.6;
+        }
+
+        /* Premium Netflix style cards */
+        .card-premium {
+            background: linear-gradient(145deg, #121212 0%, #0d0d0d 100%);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 40px;
+            transition: var(--transition-smooth);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+        }
+
+        .card-premium::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+            opacity: 0;
+            transition: opacity 0.4s ease;
+        }
+
+        .card-premium:hover::before {
+            opacity: 1;
+        }
+
+        .card-premium:hover {
+            border-color: var(--gold-dim);
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.8), 0 0 20px rgba(201, 168, 76, 0.1);
+        }
+
+        /* Metrics Layout */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 24px;
+            margin-top: 40px;
+        }
+
+        .metric-card {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 40px 30px;
+            text-align: center;
+            transition: var(--transition-smooth);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        }
+
+        .metric-card:hover {
+            border-color: var(--gold);
+            transform: translateY(-5px);
+            box-shadow: 0 20px 45px rgba(201, 168, 76, 0.1);
+        }
+
+        .metric-num {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 3.5rem;
+            color: var(--gold);
+            line-height: 1;
+            margin-bottom: 12px;
+            text-shadow: 0 0 15px rgba(201, 168, 76, 0.3);
+        }
+
+        .metric-label {
+            font-size: 0.9rem;
+            color: var(--white);
+            font-weight: 500;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* Proposta Elements */
+        .proposta-card {
+            max-width: 900px;
+            margin: 0 auto;
+            text-align: center;
+        }
+
+        .proposta-inner-box {
+            border: 1px dashed var(--gold-dim);
+            background-color: rgba(201, 168, 76, 0.02);
+            border-radius: 6px;
+            padding: 40px;
+            margin: 40px 0;
+            position: relative;
+        }
+
+        .proposta-microcopy {
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-top: 16px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Chapter block system (Absolute Images Constraints) */
+        .chapter-block {
+            border-left: 3px solid var(--gold);
+            padding-left: 32px;
+            margin-bottom: 100px;
+            position: relative;
+        }
+
+        .chapter-label {
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: var(--muted);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            display: block;
+            margin-bottom: 12px;
+        }
+
+        .chapter-title {
+            font-family: 'Crimson Pro', serif;
+            font-weight: 700;
+            font-size: clamp(1.8rem, 4.5vw, 2.6rem);
+            margin-bottom: 30px;
+        }
+
+        /* Standardized Image styling constraints */
+        .img-container {
+            position: relative;
+            overflow: hidden;
+            border-radius: 12px;
+            aspect-ratio: 16 / 9;
+            margin: 30px 0;
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 45px rgba(0,0,0,0.7);
+        }
+
+        .img-container img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: grayscale(40%) brightness(0.6) contrast(1.1);
+            transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .img-container:hover img {
+            transform: scale(1.04);
+        }
+
+        .img-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(8, 8, 8, 0.95) 0%, rgba(8, 8, 8, 0.2) 60%, transparent 100%);
+            pointer-events: none;
+        }
+
+        /* Standardized quote styling overlay */
+        .img-quote {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            right: 24px;
+            background-color: rgba(0, 0, 0, 0.8);
+            border-left: 3px solid var(--gold);
+            padding: 18px 24px;
+            border-radius: 4px;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .img-quote p {
+            font-family: 'Crimson Pro', serif;
+            font-style: italic;
+            font-weight: 300;
+            color: var(--gold);
+            font-size: clamp(0.95rem, 2vw, 1.3rem);
+            line-height: 1.4;
+        }
+
+        .chapter-text {
+            color: var(--white);
+            font-size: 1.1rem;
+            line-height: 1.8;
+            opacity: 0.9;
+        }
+
+        /* Subtitle formats */
+        .chapter-subtitle {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2rem;
+            margin: 40px 0 20px;
+            color: var(--gold);
+            letter-spacing: 1px;
+        }
+
+        .formats-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            margin-top: 30px;
+        }
+
+        .format-card {
+            background: linear-gradient(135deg, #141414 0%, #0d0d0d 100%);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 30px;
+            transition: var(--transition-smooth);
+        }
+
+        .format-card:hover {
+            border-color: var(--gold-dim);
+            transform: scale(1.01) translateY(-2px);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+        }
+
+        .format-label {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.1rem;
+            color: var(--gold);
+            letter-spacing: 1.5px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .format-title {
+            font-weight: 600;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+        }
+
+        .format-desc {
+            font-size: 1rem;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        /* Bullet styled elements */
+        .bullet-list {
+            list-style: none;
+            margin-top: 24px;
+        }
+
+        .bullet-list li {
+            position: relative;
+            padding-left: 28px;
+            margin-bottom: 16px;
+            font-size: 1.1rem;
+        }
+
+        .bullet-list li::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 10px;
+            width: 8px;
+            height: 8px;
+            background-color: var(--gold);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--gold);
+        }
+
+        /* Timeline Box */
+        .timeline-box {
+            background-color: rgba(201, 168, 76, 0.02);
+            border: 1px solid var(--gold-dim);
+            border-radius: 4px;
+            padding: 30px;
+            margin-top: 30px;
+            position: relative;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        /* Package Details */
+        .includes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 24px;
+        }
+
+        .include-card {
+            background-color: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 40px 30px;
+            transition: var(--transition-smooth);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+
+        .include-card:hover {
+            border-color: var(--gold);
+            transform: translateY(-6px);
+            box-shadow: 0 25px 50px rgba(201, 168, 76, 0.08);
+        }
+
+        .include-icon {
+            font-size: 2rem;
+            color: var(--gold);
+            margin-bottom: 20px;
+            display: inline-block;
+        }
+
+        .include-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            letter-spacing: -0.3px;
+        }
+
+        .include-desc {
+            font-size: 1rem;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        /* Bonus block spacing */
+        .bonus-section {
+            background: linear-gradient(145deg, #0f0e0c 0%, #050505 100%);
+            border: 1px solid var(--gold-dim);
+            border-radius: 12px;
+            padding: 50px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+        }
+
+        .bonus-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 50px;
+            align-items: center;
+        }
+
+        @media (max-width: 991px) {
+            .bonus-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .bonus-list {
+            list-style: none;
+        }
+
+        .bonus-item {
+            border-bottom: 1px solid rgba(201, 168, 76, 0.08);
+            padding: 20px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .bonus-item:last-child {
+            border-bottom: none;
+        }
+
+        .bonus-title {
+            font-weight: 600;
+            font-size: 1.05rem;
+        }
+
+        .bonus-val {
+            color: var(--gold);
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.3rem;
+            letter-spacing: 1px;
+        }
+
+        /* Comparative Layout */
+        .table-responsive {
+            overflow-x: auto;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+        }
+
+        .compare-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            background-color: var(--card);
+        }
+
+        .compare-table th, .compare-table td {
+            padding: 22px 24px;
+            border-bottom: 1px solid var(--border);
+            font-size: 1.05rem;
+        }
+
+        .compare-table th {
+            background-color: var(--deep);
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 1.3rem;
+            letter-spacing: 2px;
+        }
+
+        .col-standard {
+            color: var(--muted);
+        }
+
+        .col-protagonist {
+            color: var(--gold);
+            font-weight: 600;
+            background-color: rgba(201, 168, 76, 0.03);
+            border-left: 1px solid rgba(201, 168, 76, 0.1);
+            border-right: 1px solid rgba(201, 168, 76, 0.1);
+        }
+
+        /* Testimonial Elements */
+        .testimonials-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .testimonial-card {
+            background: linear-gradient(135deg, #111111 0%, #090909 100%);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 36px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: var(--transition-smooth);
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+        }
+
+        .testimonial-card:hover {
+            border-color: var(--gold-dim);
+            transform: translateY(-5px);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.7);
+        }
+
+        .stars {
+            color: var(--gold);
+            margin-bottom: 16px;
+            font-size: 1rem;
+            letter-spacing: 2px;
+        }
+
+        .testimonial-text {
+            font-size: 1rem;
+            margin-bottom: 24px;
+            color: var(--white);
+            line-height: 1.6;
+            opacity: 0.95;
+        }
+
+        .testimonial-author {
+            font-size: 0.9rem;
+            color: var(--muted);
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        /* Warranty System */
+        .guarantee-container {
+            display: flex;
+            gap: 50px;
+            align-items: center;
+            background: linear-gradient(135deg, #0d0d0d 0%, #050505 100%);
+            border: 1px solid var(--border);
+            padding: 50px;
+            border-radius: 8px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.6);
+        }
+
+        @media (max-width: 768px) {
+            .guarantee-container {
+                flex-direction: column;
+                text-align: center;
+                padding: 36px 24px;
+            }
+        }
+
+        .shield-icon {
+            flex-shrink: 0;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background-color: rgba(201, 168, 76, 0.05);
+            border: 1px solid var(--gold);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--gold);
+            font-size: 3rem;
+            box-shadow: 0 0 20px rgba(201, 168, 76, 0.2);
+        }
+
+        /* FAQ System */
+        .faq-list {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        details {
+            background-color: #111111;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 24px;
+            transition: var(--transition-smooth);
+        }
+
+        details[open] {
+            border-color: var(--gold-dim);
+            background-color: #141414;
+        }
+
+        summary {
+            font-weight: 500;
+            font-size: 1.1rem;
+            cursor: pointer;
+            list-style: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            outline: none;
+            user-select: none;
+        }
+
+        summary::-webkit-details-marker {
+            display: none;
+        }
+
+        summary::after {
+            content: "+";
+            color: var(--gold);
+            font-size: 1.6rem;
+            font-weight: 300;
+            transition: transform 0.3s ease;
+        }
+
+        details[open] summary::after {
+            content: "−";
+            transform: rotate(180deg);
+        }
+
+        .faq-answer {
+            padding-top: 20px;
+            color: var(--muted);
+            font-size: 1rem;
+            line-height: 1.7;
+        }
+
+        /* Footer System */
+        .cta-final {
+            position: relative;
+            background-image: radial-gradient(circle at center, transparent 0%, var(--black) 95%),
+                              linear-gradient(to top, rgba(5,5,5,1) 0%, rgba(5,5,5,0.7) 100%), 
+                              url('https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=800&q=80');
+            background-size: cover;
+            background-position: center;
+            text-align: center;
+            padding: 140px 0;
+            border-top: 1px solid var(--border);
+        }
+
+        /* Countdown Spacing */
+        .countdown-container {
+            display: inline-flex;
+            gap: 20px;
+            margin-bottom: 40px;
+        }
+
+        .countdown-segment {
+            background-color: #111111;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 16px 24px;
+            min-width: 85px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .countdown-num {
+            font-family: 'Bebas Neue', sans-serif;
+            font-size: 2.5rem;
+            color: var(--gold);
+            display: block;
+            line-height: 1;
+            text-shadow: 0 0 10px rgba(201, 168, 76, 0.2);
+        }
+
+        .countdown-label {
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-top: 4px;
+            display: block;
+        }
+
+        /* Floating button setup */
+        #floating-cta {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            z-index: 9998;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(20px);
+            transition: var(--transition-smooth);
+        }
+
+        #floating-cta.visible {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 768px) {
+            #floating-cta {
+                left: 20px;
+                right: 20px;
+                bottom: 20px;
+            }
+            #floating-cta .btn {
+                width: 100%;
+                box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            }
+        }
+
+        /* Observer trigger states */
+        .fade-in-section {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .fade-in-section.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @keyframes fade-up-animation {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Progress Indicator -->
+    <div id="scroll-progress"></div>
+
+    <!-- Backlight elements -->
+    <div class="ambient-backlight" style="top: 15%; left: -10%;"></div>
+    <div class="ambient-backlight" style="top: 45%; right: -10%;"></div>
+    <div class="ambient-backlight" style="bottom: 5%; left: 10%;"></div>
+
+    <!-- Floating Action CTA -->
+    <div id="floating-cta">
+        <a href="#proposta" class="btn btn-gold">
+            ADQUIRIR ACESSO IMEDIATO
+        </a>
+    </div>
+
+    <!-- Fixed Header -->
+    <nav class="navbar" id="navbar">
+        <div class="container nav-container">
+            <a href="#" class="logo">
+                CÓDIGO DO PROTAGONISTA <span class="pulse-dot"></span>
+            </a>
+            <a href="#proposta" class="btn btn-gold btn-sm">ADQUIRIR ACESSO</a>
+        </div>
+    </nav>
+
+    <!-- Main Hero -->
+    <header class="hero">
+        <div class="hero-bg"></div>
+        <div class="container hero-grid">
+            <div class="hero-content">
+                <h1 class="hero-title">
+                    CÓDIGO DO <br><span class="gold-text">PROTAGONISTA</span>
+                </h1>
+                <p class="hero-subtitle crimson-italic">
+                    Mentalidade, Reels virais e renda online — o sistema completo para quem nasceu para ser o personagem principal.
+                </p>
+                <div class="hero-pricing">
+                    <span class="price-original">R$ 197,00</span>
+                    <span class="price-promo">R$ 57,00</span>
+                </div>
+                <div style="margin-top: 10px;">
+                    <a href="#proposta" class="btn btn-gold btn-lg">GARANTIR MEU ACESSO</a>
+                </div>
+                <div class="hero-seals">
+                    <span>🛡️ COMPRA 100% SEGURA</span>
+                    <span>⚡ ENVIO IMEDIATO</span>
+                </div>
+            </div>
+            
+            <div class="hero-book-wrapper">
+                <div class="book-3d">
+                    <div class="book-cover-3d">
+                        <span class="book-cover-brand">SISTEMA INTEGRADO</span>
+                        <div class="book-cover-title">CÓDIGO DO<br><span>PROTAGONISTA</span></div>
+                        <span class="book-cover-author">O MANUAL DE EXECUÇÃO</span>
+                    </div>
+                    <div class="book-spine-3d"></div>
+                    <div class="book-pages-3d"></div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Core Metrics Section -->
+    <section class="fade-in-section">
+        <div class="container-md text-center">
+            <div class="badge-pill">MAIS DE 1.000 LEITORES IMPACTADOS</div>
+            <h2 class="section-title">VOCÊ NÃO PRECISA DE MAIS MOTIVAÇÃO. PRECISA DE UM SISTEMA.</h2>
+            <p class="section-desc">
+                A maioria das pessoas consome conteúdo de forma passiva todos os dias, mas continua presa no mesmo lugar. O Código do Protagonista foi criado sob uma engenharia de conversão para transformar conhecimento intelectual em execução operacional e lucrativa.
+            </p>
+            
+            <div class="metrics-grid">
+                <div class="metric-card card-tilt">
+                    <div class="metric-num">+1.000</div>
+                    <div class="metric-label">Leitores Ativos</div>
+                </div>
+                <div class="metric-card card-tilt">
+                    <div class="metric-num">7 dias</div>
+                    <div class="metric-label">Garantia Absoluta</div>
+                </div>
+                <div class="metric-card card-tilt">
+                    <div class="metric-num">IMEDIATO</div>
+                    <div class="metric-label">Entrega de Conteúdo</div>
+                </div>
+                <div class="metric-card card-tilt">
+                    <div class="metric-num">VITALÍCIO</div>
+                    <div class="metric-label">Acesso & Atualizações</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Proposition Card -->
+    <section id="proposta" class="fade-in-section">
+        <div class="container">
+            <div class="card-premium proposta-card card-tilt">
+                <div class="badge-pill">PROPOSTA DE ACESSO IMEDIATO</div>
+                <h2 class="section-title">ADQUIRA O SISTEMA <span class="gold-text">COMPLETO HOJE</span></h2>
+                <p class="text-muted" style="font-size: 1.1rem;">
+                    Esqueça treinamentos caros e vazios de conteúdo prático. Adquira o manual focado em engenharia de algoritmos de vídeo e psicologia de alta performance para redes sociais hoje.
+                </p>
+                
+                <div class="proposta-inner-box">
+                    <div class="text-muted" style="text-decoration: line-through; font-size: 1.1rem; margin-bottom: 5px;">Preço Regular: R$ 197,00</div>
+                    <div class="gold-text" style="font-family: 'Bebas Neue', sans-serif; font-size: 3.5rem; line-height: 1;">OFERTA DE LANÇAMENTO: R$ 57,00</div>
+                    <p class="proposta-microcopy">
+                        Pagamento único. Sem taxas ocultas ou mensalidades recorrentes. Acesso imediato no seu e-mail com garantia integral de 7 dias de satisfação.
+                    </p>
+                </div>
+                
+                <a href="https://pay.kiwify.com.br" class="btn btn-gold btn-lg">GARANTIR MEU ACESSO</a>
+                <div class="hero-seals" style="justify-content: center; margin-top: 30px;">
+                    <span>🔒 CONEXÃO CRIPTOGRAFADA</span>
+                    <span>🛡️ SATISFAÇÃO ASSEGURADA</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Chapters (Syllabus) -->
+    <section class="fade-in-section">
+        <div class="container-md">
+            
+            <!-- Capítulo 02 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 02 — IDENTIDADE</span>
+                <h2 class="chapter-title">Identidade Antes do Resultado</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1493711662062-fa541adb3fc8?w=800&q=80" alt="Capítulo 02">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"O rei não se torna rei quando colocam a coroa em sua cabeça. Ele se torna rei quando decide agir como tal nas trincheiras."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    O erro cometido por 90% dos jovens que tentam ganhar dinheiro online é a busca desesperada pela recompensa sem a alteração da própria identidade. Eles querem o faturamento de cinco dígitos na Kiwify, mas continuam mantendo a rotina, os vícios e os pensamentos de alguém que acorda ao meio-dia e procrastina diante de qualquer dificuldade. Nos animes, os grandes personagens já agem como a sua "versão futura" muito antes de alcançá-la. Luffy nunca disse que tentaria ser o Rei dos Piratas; ele sempre afirmou com uma convicção inabalável.
+                </p>
+            </div>
+
+            <!-- Capítulo 03 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 03 — SISTEMA DOS FORTES</span>
+                <h2 class="chapter-title">O Sistema dos Fortes</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&q=80" alt="Capítulo 03">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"A consistência silenciosa constrói monumentos que o barulho das desculpas jamais conseguirá arranhar."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    Esqueça os rituais de produtividade perfeitos de criadores que vivem em mansões luxuosas. Você precisa de um sistema de sobrevivência e evolução realista, desenhado para quem tem pouco tempo e precisa conciliar trabalho, estudos e a construção do império digital em paralelo. Os maiores criadores de conteúdo dark do Brasil não contam com a sorte. Eles operam como máquinas de execução sistemática, dividindo o dia em blocos de foco inquebráveis e aplicando o conceito de Deep Work para produzir mais em 2 horas do que a maioria produz em uma semana.
+                </p>
+            </div>
+
+            <!-- Capítulo 04 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 04 — MANUAL TÉCNICO</span>
+                <h2 class="chapter-title">A Fórmula dos Reels Virais com Anime e Filmes</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1611162617213-7d7a39e9b1d7?w=800&q=80" alt="Capítulo 04">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"A atenção é a nova moeda global. Quem domina os primeiros três segundos do scroll domina as decisões de compra da audiência."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    Este é o coração técnico da sua engrenagem de vendas orgânicas. Nas redes sociais modernas, o recurso mais disputado e valioso chama-se atenção. Quem domina a arte do Scroll-Stop acumula visualizações, seguidores e vendas maciças sem gastar um único centavo em anúncios pagos.
+                </p>
+
+                <h3 class="chapter-subtitle">A Psicologia do Scroll-Stop nos Primeiros 3 Segundos</h3>
+                
+                <div class="formats-grid">
+                    <div class="format-card card-tilt">
+                        <span class="format-label">FORMATO 1: POV (Point of View / Ponto de Vista)</span>
+                        <p class="format-desc"><strong>Exemplo:</strong> "POV: Você percebeu que a única pessoa que pode te salvar da mediocridade está te encarando no espelho toda manhã." Cenas de close-up no rosto de um personagem expressando profundidade e reflexão imediata.</p>
+                    </div>
+
+                    <div class="format-card card-tilt">
+                        <span class="format-label">FORMATO 2: "O momento exato em que X percebeu que..."</span>
+                        <p class="format-desc"><strong>Exemplo:</strong> "O momento exato em que você percebe que a estabilidade é apenas uma ilusão confortável para te manter dócil." Cenas de choques de reality, desmoronamento de cenários, ou silhuetas misteriosas.</p>
+                    </div>
+
+                    <div class="format-card card-tilt">
+                        <span class="format-label">FORMATO 3: "Chegou o dia em que eles cansaram de..."</span>
+                        <p class="format-desc"><strong>Exemplo:</strong> "Chegou o dia em que o cara mais quieto e trabalhador da sala simplesmente decidiu construir o próprio império em silêncio." Cenas de marcha decidida, superação de obstáculos e treinamento intenso.</p>
+                    </div>
+
+                    <div class="format-card card-tilt">
+                        <span class="format-label">FORMATO 4: Cena Cinematográfica + Frase Filosófica Minimalista</span>
+                        <p class="format-desc">Uma cena de alto impacto visual com uma única frase de 10 palavras ou menos sobreposta. <strong>Exemplo:</strong> "Silêncio é o som de quem está construindo." Cenas de pôr do sol distante, oceano noturno ou cidade vista de cima.</p>
+                    </div>
+
+                    <div class="format-card card-tilt">
+                        <span class="format-label">FORMATO 5: Antes e Depois Emocional</span>
+                        <p class="format-desc">Mostre a transformação interna, não física. <strong>Exemplo:</strong> "Antes: esperava a oportunidade perfeita. Depois: percebeu que a oportunidade era ele mesmo." Cenas de transição, luz surgindo na escuridão.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Capítulo 05 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 05 — COPYWRITING</span>
+                <h2 class="chapter-title">Frases que Vendem sem Parecer que Estão Vendendo</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1455390582262-044cdead277a?w=800&q=80" alt="Capítulo 05">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"A verdadeira persuasão não empurra um produto. Ela puxa a dor latente de quem está lendo e oferece a cura invisível."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    O maior erro de um copywriter iniciante é gritar "Compre agora" para uma audiência que sequer confia nele ainda. No mercado digital orgânico, o foco é a criação de conexão profunda. Você precisa criar frases que ajam como um espelho emocional para quem as lê, fazendo o seguidor sentir que você está lendo os pensamentos mais íntimos e secretos dele.
+                </p>
+
+                <h3 class="chapter-subtitle">A Estrutura da Persuasão Cinematográfica</h3>
+                <ul class="bullet-list">
+                    <li><strong>Tensão:</strong> Mostre que você conhece o maior pesadelo do leitor.</li>
+                    <li><strong>Identificação:</strong> Faça-o sentir que você está descrevendo exatamente a vida dele.</li>
+                    <li><strong>Virada:</strong> Apresente o insight que muda a perspectiva.</li>
+                    <li><strong>Resolução:</strong> Ofereça o caminho sem vender explicitamente.</li>
+                </ul>
+            </div>
+
+            <!-- Capítulo 07 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 07 — MONETIZAÇÃO</span>
+                <h2 class="chapter-title">Como Ganhar Dinheiro com Perfis Online: Do Zero ao Primeiro Pagamento</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800&q=80" alt="Capítulo 07">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"A admiração da sua audiência é um ativo valioso, mas só a monetização profissional valida de fato o seu sistema de protagonista."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    Nenhum protagonista de verdade joga por diversão. Nós jogamos por liberdade, e a liberdade no mundo real é comprada com independência financeira. Neste capítulo, vamos quebrar os esquemas exatos de monetização para transformar sua audiência em uma máquina de faturamento.
+                </p>
+            </div>
+
+            <!-- Capítulo 08 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 08 — DINHEIRO COMO FERRAMENTA</span>
+                <h2 class="chapter-title">Dinheiro como Ferramenta</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=800&q=80" alt="Capítulo 08">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"O tolo gasta o que ganha para fingir uma vida que não tem. O sábio investe o que ganha para comprar o controle total sobre o próprio tempo."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    A maioria dos jovens que consegue faturar os primeiros milhares de reais no marketing digital comete o erro clássico de gastar com ostentações vazias antes de blindar a própria operação. Como protagonista de verdade, você deve enxergar cada real ganho não como passaporte para o consumo desenfreado, mas como um soldado no seu exército de libertação.
+                </p>
+            </div>
+
+            <!-- Capítulo 09 -->
+            <div class="chapter-block">
+                <span class="chapter-label">CAPÍTULO 09 — O ARCO FINAL</span>
+                <h2 class="chapter-title">O Arco Final: Quem Você Vai Ser em 90 Dias</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1520034475321-cbe63696469a?w=800&q=80" alt="Capítulo 09">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"As decisões que você toma no silêncio do seu quarto determinam o volume do barulho do seu sucesso amanhã."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    O plano foi totalmente traçado e entregue a você. Agora, a única variável entre a mediocridade atual e o seu arco final de vitória é a velocidade da sua execução diária. Nenhum protagonista hesita quando vê o caminho à frente desimpedido. Vamos estruturar os seus próximos 90 dias inquebráveis de ação.
+                </p>
+
+                <div class="timeline-box">
+                    <span class="gold-text" style="font-family: 'Bebas Neue', sans-serif; font-size: 1.3rem; display: block; margin-bottom: 8px; letter-spacing: 1px;">Dias 1 a 30: A Fase da Caverna & Alinhamento</span>
+                    <p class="chapter-text" style="font-size: 0.95rem;">
+                        Organize seu perfil, crie e agende seus primeiros 30 vídeos de Reels em lote e construa uma base forte de seguidores com base em conteúdo de valor estético.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Epílogo -->
+            <div class="chapter-block">
+                <span class="chapter-label">EPÍLOGO — CENA FINAL</span>
+                <h2 class="chapter-title">A Cena Final</h2>
+                
+                <div class="img-container">
+                    <img src="https://images.unsplash.com/photo-1486325212027-8081e485255e?w=800&q=80" alt="Epílogo">
+                    <div class="img-overlay"></div>
+                    <div class="img-quote">
+                        <p>"A noite sempre é mais escura logo antes do amanhecer. Mas o sol está surgindo no horizonte para quem decidiu caminhar sob as estrelas."</p>
+                    </div>
+                </div>
+                
+                <p class="chapter-text">
+                    Imagine o encerramento do seu primeiro arco de transformação. Você desbloqueia a tela do seu celular e lá está a notificação suave: "Venda aprovada com sucesso", seguida por várias outras que se acumularam enquanto você dormia. Essa vitória não foi fruto do acaso; ela foi construída passo a passo na quietude da sua caverna de treinamento, em cada linha de copy que você desistiu de ignorar e insistiu em reescrever com afinco.
+                </p>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Inclusion Package Grid -->
+    <section class="fade-in-section">
+        <div class="container text-center">
+            <h2 class="section-title">O QUE VOCÊ RECEBE NO ACESSO</h2>
+            <p class="section-desc">Uma infraestrutura técnica e de negócios projetada para gerar resultados consistentes.</p>
+            
+            <div class="includes-grid">
+                <div class="include-card card-tilt">
+                    <span class="include-icon">📘</span>
+                    <h3 class="include-title">Ebook Completo</h3>
+                    <p class="include-desc">Mais de 100 páginas de puro conteúdo pragmático e direto, sem floreios intelectuais.</p>
+                </div>
+
+                <div class="include-card card-tilt">
+                    <span class="include-icon">🎬</span>
+                    <h3 class="include-title">Manual dos Reels Virais</h3>
+                    <p class="include-desc">Metodologia passo a passo para dominar os fluxos de atenção das maiores redes sociais atuais.</p>
+                </div>
+
+                <div class="include-card card-tilt">
+                    <span class="include-icon">✍️</span>
+                    <h3 class="include-title">Sistema de Copywriting</h3>
+                    <p class="include-desc">Frases prontas, gatilhos ocultos e estruturas de fraseamento construídas para conversão passiva.</p>
+                </div>
+
+                <div class="include-card card-tilt">
+                    <span class="include-icon">🧠</span>
+                    <h3 class="include-title">Mentalidade de Protagonista</h3>
+                    <p class="include-desc">Alinhamento definitivo do seu comportamento para destruir a procrastinação mecânica.</p>
+                </div>
+
+                <div class="include-card card-tilt">
+                    <span class="include-icon">💰</span>
+                    <h3 class="include-title">Monetização Oculta</h3>
+                    <p class="include-desc">Como transformar visualizações orgânicas em faturamento líquido sem precisar expor seu rosto.</p>
+                </div>
+
+                <div class="include-card card-tilt">
+                    <span class="include-icon">🚀</span>
+                    <h3 class="include-title">Atualizações Gratuitas</h3>
+                    <p class="include-desc">Você terá acesso vitalício a todas as futuras versões, adendos e novos capítulos adicionados.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Exclusive Bonus Box -->
+    <section class="fade-in-section">
+        <div class="container">
+            <div class="bonus-section">
+                <div class="bonus-grid">
+                    <div>
+                        <div class="badge-pill">GRÁTIS HOJE</div>
+                        <h2 class="section-title" style="margin-bottom: 12px; font-size: 3rem;">BÔNUS EXCLUSIVOS</h2>
+                        <p class="text-muted" style="margin-bottom: 30px; font-size: 1.05rem;">Adquira o material básico nas próximas horas e destrave um kit complementar avaliado em <strong>R$ 297,00</strong> inteiramente de graça.</p>
+                        
+                        <div class="bonus-list">
+                            <div class="bonus-item">
+                                <span class="bonus-title">Bônus 01: 50 Frases Virais para Reels</span>
+                                <span class="bonus-val">R$ 97,00</span>
+                            </div>
+                            <div class="bonus-item">
+                                <span class="bonus-title">Bônus 02: 30 Hooks de Alto Impacto</span>
+                                <span class="bonus-val">R$ 67,00</span>
+                            </div>
+                            <div class="bonus-item">
+                                <span class="bonus-title">Bônus 03: Checklist do Perfil Dark</span>
+                                <span class="bonus-val">R$ 47,00</span>
+                            </div>
+                            <div class="bonus-item">
+                                <span class="bonus-title">Bônus 04: Mapa de Crescimento de 90 Dias</span>
+                                <span class="bonus-val">R$ 86,00</span>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 36px; font-weight: 700; font-size: 1.15rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px;">
+                            VALOR ADICIONAL: <span style="text-decoration: line-through; color: var(--muted); margin-right: 10px;">R$ 297,00</span> GRÁTIS HOJE
+                        </div>
+                    </div>
+
+                    <div class="img-container" style="margin: 0; aspect-ratio: 4 / 5;">
+                        <img src="https://images.unsplash.com/photo-1504701954957-2010ec3bcec1?w=800&q=80" alt="Bônus">
+                        <div class="img-overlay"></div>
+                        <div class="img-quote">
+                            <p>"O conhecimento passivo é desperdício. O conhecimento formatado, estruturado e executado de forma tática é o que gera liberdade."</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Comparative Table Section -->
+    <section class="fade-in-section">
+        <div class="container">
+            <h2 class="section-title text-center" style="margin-bottom: 40px;">COMPARAÇÃO DE MERCADO</h2>
+            
+            <div class="table-responsive">
+                <table class="compare-table">
+                    <thead>
+                        <tr>
+                            <th>RECURSO</th>
+                            <th class="col-standard">CURSOS TRADICIONAIS</th>
+                            <th class="col-protagonist">CÓDIGO DO PROTAGONISTA</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Abordagem de Ensino</strong></td>
+                            <td class="col-standard">❌ Motivação vazia e rituais impraticáveis</td>
+                            <td class="col-protagonist">✅ Protocolos estritos de alta conversão e produtividade</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Tráfego e Alcance</strong></td>
+                            <td class="col-standard">❌ Estratégias superficiais de engajamento</td>
+                            <td class="col-protagonist">✅ Reels virais de alto impacto estético</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Escrita Persuasiva</strong></td>
+                            <td class="col-standard">❌ Sem plano prático de aplicação de copy</td>
+                            <td class="col-protagonist">✅ Copywriting focado em conexão e vendas passivas</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Plano de Ação</strong></td>
+                            <td class="col-standard">❌ Conteúdo genérico sem acompanhamento tático</td>
+                            <td class="col-protagonist">✅ Calendário de execução real focado no seu arco final de 90 dias</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Social Proof Testimonials -->
+    <section class="fade-in-section">
+        <div class="container">
+            <h2 class="section-title text-center" style="margin-bottom: 12px;">QUEM DECIDIU SAIR DA PLATEIA</h2>
+            <p class="section-desc text-center" style="margin-bottom: 60px;">Resultados reais de alunos que estruturaram seus canais e perfis com a metodologia.</p>
+            
+            <div class="testimonials-grid">
+                <div class="testimonial-card card-tilt">
+                    <div class="stars">★★★★★</div>
+                    <p class="testimonial-text">"Depois de aplicar os conceitos dos Reels, meu perfil saiu de menos de 500 visualizações para milhares por vídeo."</p>
+                    <span class="testimonial-author">— Lucas M.</span>
+                </div>
+
+                <div class="testimonial-card card-tilt">
+                    <div class="stars">★★★★★</div>
+                    <p class="testimonial-text">"Finalmente entendi porque meus conteúdos não viralizavam."</p>
+                    <span class="testimonial-author">— Rafael S.</span>
+                </div>
+
+                <div class="testimonial-card card-tilt">
+                    <div class="stars">★★★★★</div>
+                    <p class="testimonial-text">"Consegui estruturar meu primeiro perfil dark."</p>
+                    <span class="testimonial-author">— Eduardo R.</span>
+                </div>
+
+                <div class="testimonial-card card-tilt">
+                    <div class="stars">★★★★★</div>
+                    <p class="testimonial-text">"Conteúdo extremamente diferente dos ebooks genéricos."</p>
+                    <span class="testimonial-author">— João P.</span>
+                </div>
+
+                <div class="testimonial-card card-tilt">
+                    <div class="stars">★★★★★</div>
+                    <p class="testimonial-text">"A parte de copywriting vale o investimento sozinha."</p>
+                    <span class="testimonial-author">— Carlos T.</span>
+                </div>
+
+                <div class="testimonial-card card-tilt">
+                    <div class="stars">★★★★★</div>
+                    <p class="testimonial-text">"Objetivo, direto e aplicável."</p>
+                    <span class="testimonial-author">— Matheus L.</span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Shield Guarantee Block -->
+    <section class="fade-in-section">
+        <div class="container-md">
+            <div class="guarantee-container">
+                <div class="shield-icon">🛡️</div>
+                <div>
+                    <h2 class="section-title" style="font-size: 2.2rem; margin-bottom: 12px;">GARANTIA INTEGRAL DE SATISFAÇÃO</h2>
+                    <p class="text-muted" style="margin-bottom: 20px; font-size: 1.05rem;">
+                        Você possui 7 dias de garantia incondicional. Se o conteúdo não atender suas expectativas, basta solicitar o reembolso dentro do prazo diretamente pela plataforma.
+                    </p>
+                    <div class="gold-text" style="font-weight: 700; font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; letter-spacing: 1px;">
+                        OU VOCÊ EVOLUI OU RECEBE SEU DINHEIRO DE VOLTA.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FAQ Accordion Block -->
+    <section class="fade-in-section">
+        <div class="container-md">
+            <h2 class="section-title text-center" style="margin-bottom: 50px;">PERGUNTAS FREQUENTES</h2>
+            
+            <div class="faq-list">
+                <details>
+                    <summary>Funciona para iniciantes?</summary>
+                    <div class="faq-answer">
+                        Sim. O método foi desenhado para quem está começando do zero absoluto e quer aprender de forma pragmática a crescer e monetizar canais no orgânico.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>Preciso aparecer?</summary>
+                    <div class="faq-answer">
+                        Não. Ensinamos passo a passo a estruturar perfis dark profissionais sem a necessidade de expor sua imagem ou revelar sua identidade nas redes.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>Recebo imediatamente?</summary>
+                    <div class="faq-answer">
+                        Sim. Logo após a validação do seu pagamento, os arquivos de acesso contendo o e-book principal e todos os bônus estarão disponíveis imediatamente no seu e-mail.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>É pagamento único?</summary>
+                    <div class="faq-answer">
+                        Sim. É uma taxa única de R$ 57,00, sem taxas adicionais de assinatura ou mensalidades recorrentes futuras.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>Tem garantia?</summary>
+                    <div class="faq-answer">
+                        Sim, oferecemos 7 dias completos de garantia incondicional. Caso não fique satisfeito, faremos o reembolso total do valor pago.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>Funciona para Instagram?</summary>
+                    <div class="faq-answer">
+                        Sim. Todas as táticas, algoritmos de distribuição e modelos de roteirização são inteiramente focados no Instagram Reels.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>Funciona para TikTok?</summary>
+                    <div class="faq-answer">
+                        Sim. A base operacional para reter a atenção imediata (Scroll-Stop de 3 segundos) se aplica com a mesma eficácia no ecossistema de vídeos do TikTok.
+                    </div>
+                </details>
+
+                <details>
+                    <summary>Receberei atualizações?</summary>
+                    <div class="faq-answer">
+                        Sim. O seu acesso ao material é vitalício e qualquer adendo técnico, otimização ou novos capítulos desenvolvidos serão entregues sem custos adicionais.
+                    </div>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <!-- Final CTA Footer Section -->
+    <footer class="cta-final">
+        <div class="container-md">
+            
+            <!-- Real-time Countdown Timer -->
+            <div class="countdown-container">
+                <div class="countdown-segment">
+                    <span class="countdown-num" id="countdown-hours">23</span>
+                    <span class="countdown-label">Horas</span>
+                </div>
+                <div class="countdown-segment">
+                    <span class="countdown-num" id="countdown-minutes">59</span>
+                    <span class="countdown-label">Mins</span>
+                </div>
+                <div class="countdown-segment">
+                    <span class="countdown-num" id="countdown-seconds">59</span>
+                    <span class="countdown-label">Segs</span>
+                </div>
+            </div>
+
+            <h2 class="hero-title">O SEU PRÓXIMO CAPÍTULO <br>COMEÇA AGORA</h2>
+            <p class="crimson-italic" style="font-size: 1.35rem; margin-bottom: 40px; opacity: 0.95;">
+                "Daqui a 90 dias você pode estar exatamente onde está hoje ou pode ter construído o início do seu império digital."
+            </p>
+
+            <div class="hero-pricing" style="margin-bottom: 40px;">
+                <span class="price-original">De R$ 197,00</span>
+                <span class="price-promo">Por R$ 57,00</span>
+            </div>
+
+            <div>
+                <a href="https://pay.kiwify.com.br" class="btn btn-gold btn-lg">QUERO ME TORNAR O PROTAGONISTA</a>
+            </div>
+
+            <div class="hero-seals" style="justify-content: center; margin-top: 40px;">
+                <span>🛡️ COMPRA TOTALMENTE CRIPTOGRAFADA</span>
+                <span>⚡ ACESSO IMEDIATO VIA E-MAIL</span>
+                <span>🔒 DADOS PROTEGIDOS</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Modern Dynamic Interface Logic -->
+    <script>
+        const navbar = document.getElementById('navbar');
+        const floatingCta = document.getElementById('floating-cta');
+
+        // Scroll Behavior & Progress Indication
+        window.addEventListener('scroll', () => {
+            const scrollY = window.scrollY;
+            const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+            const scrollPercent = (scrollY / docHeight) * 100;
+
+            document.getElementById('scroll-progress').style.width = scrollPercent + '%';
+
+            // Navbar Visual class addition
+            if (scrollY > 50) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
+
+            // Floating CTA Trigger
+            if (scrollY > 700) {
+                floatingCta.classList.add('visible');
+            } else {
+                floatingCta.classList.remove('visible');
+            }
+        });
+
+        // 3D Mouse Tilt Card Engine (Premium Interactive Experience)
+        document.querySelectorAll('.card-tilt').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                const xc = rect.width / 2;
+                const yc = rect.height / 2;
+                const angleX = (yc - y) / 12; // Angle Limit
+                const angleY = (x - xc) / 12;
+                card.style.transform = `perspective(1200px) rotateX(${angleX}deg) rotateY(${angleY}deg) translateY(-5px)`;
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(1200px) rotateX(0deg) rotateY(0deg) translateY(0px)';
+            });
+        });
+
+        // Real-time loop 24 Hour Countdown System
+        function updateCountdown() {
+            const now = new Date();
+            const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            let diff = tomorrow - now;
+
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            diff -= hours * (1000 * 60 * 60);
+            const mins = Math.floor(diff / (1000 * 60));
+            diff -= mins * (1000 * 60);
+            const secs = Math.floor(diff / 1000);
+
+            document.getElementById('countdown-hours').innerText = String(hours).padStart(2, '0');
+            document.getElementById('countdown-minutes').innerText = String(mins).padStart(2, '0');
+            document.getElementById('countdown-seconds').innerText = String(secs).padStart(2, '0');
+        }
+        setInterval(updateCountdown, 1000);
+        updateCountdown();
+
+        // Scroll Intersection Observer for Elements Appearance
+        const fadeSections = document.querySelectorAll('.fade-in-section');
+        const observerOptions = {
+            root: null,
+            threshold: 0.12,
+            rootMargin: '0px 0px -40px 0px'
+        };
+
+        const observer = new IntersectionObserver((entries, observer) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, observerOptions);
+
+        fadeSections.forEach(section => {
+            observer.observe(section);
+        });
+    </script>
+</body>
+</html>
